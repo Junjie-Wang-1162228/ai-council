@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  passwordHash String
+  role         String      @default("user")
+  tokenQuota   Int         @default(500000)
+  tokenUsed    Int         @default(0)
+  banned       Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  topics       Topic[]
+  usageLogs    UsageLog[]
+
+  @@index([role])
+}
+
+model Topic {
+  id            String          @id @default(cuid())
+  userId        String
+  title         String
+  createdAt     DateTime        @default(now())
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages      Message[]
+  sharedMemory  SharedMemory?
+  privateMemory PrivateMemory[]
+  summaries     Summary[]
+  usageLogs     UsageLog[]
+
+  @@index([userId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  topicId   String
+  role      String
+  speaker   String
+  content   String
+  tokensIn  Int      @default(0)
+  tokensOut Int      @default(0)
+  createdAt DateTime @default(now())
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([topicId, role])
+  @@index([topicId, createdAt])
+}
+
+model SharedMemory {
+  id        String   @id @default(cuid())
+  topicId   String   @unique
+  content   String   @default("")
+  updatedAt DateTime @updatedAt
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+}
+
+model PrivateMemory {
+  id      String @id @default(cuid())
+  topicId String
+  role    String
+  content String @default("")
+  topic   Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([topicId, role])
+}
+
+model Summary {
+  id        String   @id @default(cuid())
+  topicId   String
+  content   String
+  createdAt DateTime @default(now())
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([topicId, createdAt])
+}
+
+model UsageLog {
+  id        String   @id @default(cuid())
+  userId    String
+  topicId   String?
+  model     String
+  tokensIn  Int      @default(0)
+  tokensOut Int      @default(0)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic     Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([topicId])
+}
