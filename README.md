@@ -66,6 +66,7 @@
 - 注册加固：zod 校验 + IP 限流 + bcrypt + admin 机制
 - **配额拦截**（普通 50 万 / admin 1000 万 token）+ 单次 4000 token 上限 + 3 秒冷却
 - Admin 后台（`/admin`：封禁 / 解封 / 查用量）
+- 审计日志（话题、共享背景、角色/秘书调用、后台用户管理）
 - 前端美化 + 首屏介绍
 
 ## 6. 目录结构
@@ -87,12 +88,13 @@ lib/
   llm.mjs                   DeepSeek 适配 + token 计量
   auth.mjs  api-auth.mjs    认证与 API 鉴权
   quota.mjs  rate-limit.mjs 配额与限流
+  audit-log.mjs            审计日志写入与查询
   validation.mjs            zod 输入校验
   prisma.mjs               Prisma client 单例
   admin-users.mjs          后台用户管理
 prisma/
   schema.prisma            数据模型（User/Topic/Message/SharedMemory/
-                           PrivateMemory/Summary/UsageLog）
+                           PrivateMemory/Summary/UsageLog/AuditLog）
   migrations/              数据库迁移
 council/
   agents/                  5 个角色定义（人格/输出/视角，手改手读）
@@ -115,10 +117,10 @@ npm install
 cp .env.example .env.local   # 然后填入真实值
 
 # 3. 初始化数据库
-npx prisma migrate dev
+npm run db:migrate
 
 # 4.（可选）创建管理员账号
-node scripts/create-admin.mjs
+npm run admin:create
 
 # 5. 启动开发服务器
 npm run dev          # 打开 http://localhost:3000
@@ -130,6 +132,14 @@ npm run dev          # 打开 http://localhost:3000
 ### 运行测试
 ```bash
 npm test             # node --test tests/*.test.mjs
+```
+
+### 常用脚本
+```bash
+npm run build        # 生产构建
+npm run db:generate  # 生成 Prisma Client
+npm run db:migrate   # 本地开发迁移
+npm run db:deploy    # 线上/非交互式应用迁移
 ```
 
 ## 8. 环境变量

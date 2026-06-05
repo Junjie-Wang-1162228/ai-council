@@ -4,6 +4,7 @@ import {
   listTopics,
 } from '../../../lib/council-engine.mjs';
 import { requireApiSession } from '../../../lib/api-auth.mjs';
+import { recordAuditLog } from '../../../lib/audit-log.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,6 +57,16 @@ export async function POST(request) {
   try {
     await ensureDefaultTopic(auth.userId);
     const topic = await createTopic(auth.userId, title);
+    await recordAuditLog({
+      actorUserId: auth.userId,
+      topicId: topic.id,
+      action: 'topic.create',
+      entityType: 'topic',
+      entityId: topic.id,
+      metadata: {
+        title: topic.title,
+      },
+    });
 
     return Response.json({ topic }, { status: 201 });
   } catch (error) {

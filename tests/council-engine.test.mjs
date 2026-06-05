@@ -13,9 +13,11 @@ import {
   readLatestSession,
   readSharedMemory,
   readTranscript,
+  updateTopicTitle,
   writePrivateMemory,
   writeSharedMemory,
 } from '../lib/council-engine.mjs';
+import { SHARED_MEMORY_TOKEN_LIMIT } from '../lib/quota.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tempRoot = path.join(repoRoot, '.test-tmp');
@@ -175,6 +177,17 @@ function createMemoryDb() {
         state.summaries = state.summaries.filter((item) => item.topicId !== topic.id);
 
         return topic;
+      },
+      async update({ where, data, select } = {}) {
+        const topic = state.topics.find((item) => item.id === where.id);
+
+        if (!topic) {
+          throw new Error(`Missing topic ${where.id}`);
+        }
+
+        Object.assign(topic, data);
+
+        return applySelect(topic, select);
       },
     },
     message: {
@@ -383,6 +396,31 @@ test('deleteTopic refuses to delete a topic owned by another user', async () => 
 
   await deleteTopic('user-a', topicA.id, { db });
   assert.deepEqual(await listTopics('user-a', { db }), []);
+});
+
+test('updateTopicTitle renames only topics owned by the current user', async () => {
+  const db = createMemoryDb();
+  const topicA = await createTopic('user-a', 'Original title', {
+    db,
+    now: () => fixedNow,
+  });
+
+  await assert.rejects(
+    updateTopicTitle('user-b', topicA.id, 'Other user title', { db }),
+    (error) => {
+      assert.equal(error.status, 404);
+      assert.match(error.message, /Unknown topic/);
+      return true;
+    },
+  );
+
+  const renamed = await updateTopicTitle('user-a', topicA.id, '  Renamed topic  ', { db });
+
+  assert.deepEqual(renamed, {
+    ...topicA,
+    title: 'Renamed topic',
+  });
+  assert.deepEqual(await listTopics('user-a', { db }), [renamed]);
 });
 
 test('askRole writes Message rows and readTranscript remains isolated by topic owner', async () => {
@@ -667,6 +705,24 @@ test('shared memory is wrapped as untrusted reference material instead of system
   } finally {
     await rm(projectRoot, { recursive: true, force: true });
   }
+});
+
+test('writeSharedMemory rejects oversized shared background without saving it', async () => {
+  const db = createMemoryDb();
+  const userId = 'user-a';
+  addUser(db, userId);
+  const topic = await createTopic(userId, 'Shared background limit', { db, now: () => fixedNow });
+
+  await assert.rejects(
+    writeSharedMemory(userId, topic.id, '字'.repeat(SHARED_MEMORY_TOKEN_LIMIT + 1), { db }),
+    (error) => {
+      assert.equal(error.status, 413);
+      assert.equal(error.message, `共享背景过长，请控制在 ${SHARED_MEMORY_TOKEN_LIMIT} 个估算 token 内。`);
+      return true;
+    },
+  );
+
+  assert.equal(await readSharedMemory(userId, topic.id, { db }), '');
 });
 
 test('askSecretary writes Summary and secretary messages without mutating SharedMemory', async () => {

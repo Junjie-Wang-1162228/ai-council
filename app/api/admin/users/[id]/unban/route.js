@@ -1,5 +1,6 @@
 import { requireAdmin } from '../../../../../../lib/api-auth.mjs';
 import { setAdminUserBanned } from '../../../../../../lib/admin-users.mjs';
+import { recordAuditLog } from '../../../../../../lib/audit-log.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,13 @@ export async function POST(_request, context) {
 
   try {
     const user = await setAdminUserBanned(userId, false);
+    await recordAuditLog({
+      actorUserId: auth.userId,
+      targetUserId: userId,
+      action: 'admin.user.unban',
+      entityType: 'user',
+      entityId: userId,
+    });
 
     return Response.json({ user });
   } catch (error) {

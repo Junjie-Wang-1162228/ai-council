@@ -4,6 +4,7 @@ import {
   writeSharedMemory,
 } from '../../../../../lib/council-engine.mjs';
 import { requireApiSession } from '../../../../../lib/api-auth.mjs';
+import { recordAuditLog } from '../../../../../lib/audit-log.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -69,6 +70,16 @@ export async function PUT(request, context) {
   try {
     await ensureDefaultTopic(auth.userId);
     const savedContent = await writeSharedMemory(auth.userId, topicId, content);
+    await recordAuditLog({
+      actorUserId: auth.userId,
+      topicId,
+      action: 'shared_memory.update',
+      entityType: 'shared_memory',
+      entityId: topicId,
+      metadata: {
+        contentLength: savedContent.length,
+      },
+    });
 
     return Response.json({
       content: savedContent,

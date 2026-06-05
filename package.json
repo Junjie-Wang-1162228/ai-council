@@ -3,19 +3,26 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "next build",
     "dev": "next dev",
-    "test": "node --test tests/*.test.mjs"
+    "start": "next start",
+    "test": "node --test tests/*.test.mjs",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "admin:create": "node scripts/create-admin.mjs",
+    "data:migrate-files": "node scripts/migrate-files-to-db.mjs"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.3",
-    "bcryptjs": "latest",
-    "next": "latest",
-    "next-auth": "^4.24.11",
-    "react": "latest",
-    "react-dom": "latest",
-    "zod": "latest"
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "3.0.3",
+    "next": "16.2.7",
+    "next-auth": "4.24.14",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "zod": "4.4.3"
   },
   "devDependencies": {
-    "prisma": "^6.19.3"
+    "prisma": "6.19.3"
   }
 }

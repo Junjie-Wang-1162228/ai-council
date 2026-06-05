@@ -3,6 +3,7 @@ import {
   deleteAdminUser,
   updateAdminUserQuota,
 } from '../../../../../lib/admin-users.mjs';
+import { recordAuditLog } from '../../../../../lib/audit-log.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,10 +37,21 @@ export async function PATCH(request, context) {
   }
 
   try {
+    const targetUserId = await routeUserId(context);
     const user = await updateAdminUserQuota(
-      await routeUserId(context),
+      targetUserId,
       body?.tokenQuota,
     );
+    await recordAuditLog({
+      actorUserId: auth.userId,
+      targetUserId,
+      action: 'admin.user.quota.update',
+      entityType: 'user',
+      entityId: targetUserId,
+      metadata: {
+        tokenQuota: user.tokenQuota,
+      },
+    });
 
     return Response.json({ user });
   } catch (error) {
@@ -55,7 +67,15 @@ export async function DELETE(_request, context) {
   }
 
   try {
-    const user = await deleteAdminUser(await routeUserId(context));
+    const targetUserId = await routeUserId(context);
+    const user = await deleteAdminUser(targetUserId);
+    await recordAuditLog({
+      actorUserId: auth.userId,
+      targetUserId,
+      action: 'admin.user.delete',
+      entityType: 'user',
+      entityId: targetUserId,
+    });
 
     return Response.json({ ok: true, user });
   } catch (error) {

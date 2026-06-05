@@ -3,12 +3,16 @@
 import { signOut } from 'next-auth/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { SHARED_MEMORY_TOKEN_LIMIT } from '../lib/limits.mjs';
 import {
+  latestUserMessageContent,
   normalizeDispatchRoles,
   nextRoleSelection,
   roleReadsSharedFacts,
   sanitizeMarkdownHref,
 } from '../lib/council-ui.mjs';
+import { estimateInputTokens } from '../lib/token-estimate.mjs';
+import TopicDialog from './workbench-topic-dialog.js';
 
 const roles = [
   {
@@ -330,6 +334,8 @@ export default function Workbench({ user }) {
   const [topicsLoading, setTopicsLoading] = useState(true);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [topicActionError, setTopicActionError] = useState('');
+  const [topicDialogMode, setTopicDialogMode] = useState('');
+  const [topicTitleDraft, setTopicTitleDraft] = useState('');
   const [role, setRole] = useState('contrarian');
   const [viewMode, setViewMode] = useState('single');
   const [dispatchRoles, setDispatchRoles] = useState(() => roles.map((option) => option.value));
@@ -357,6 +363,7 @@ export default function Workbench({ user }) {
   const [backgroundError, setBackgroundError] = useState('');
   const [backgroundSavedAt, setBackgroundSavedAt] = useState('');
   const messagesEndRef = useRef(null);
+  const abortControllersRef = useRef(new Map());
 
   const isSecretary = role === secretaryPanel.value;
   const currentTopic = useMemo(
@@ -386,6 +393,8 @@ export default function Workbench({ user }) {
   const activePanel = isSecretary ? secretaryPanel : currentRole;
   const activeColor = `var(${activePanel?.colorVar || '--primary'})`;
   const backgroundDirty = backgroundDraft !== sharedBackground;
+  const backgroundTokenEstimate = estimateInputTokens(backgroundDraft);
+  const backgroundTooLong = backgroundTokenEstimate > SHARED_MEMORY_TOKEN_LIMIT;
 
   useEffect(() => {
     let cancelled = false;
@@ -582,6 +591,11 @@ export default function Workbench({ user }) {
     messagesEndRef.current?.scrollIntoView({ block: 'end' });
   }, [currentMessages, role, error]);
 
+  useEffect(() => () => {
+    abortControllersRef.current.forEach((controller) => controller.abort());
+    abortControllersRef.current.clear();
+  }, []);
+
   function selectTopic(nextTopicId) {
     if (topicControlsDisabled || nextTopicId === topicId) {
       return;
@@ -642,52 +656,45 @@ export default function Workbench({ user }) {
     }
   }
 
-  async function handleCreateTopic() {
+  function openTopicDialog(mode) {
     if (topicControlsDisabled) {
       return;
     }
 
-    const title = window.prompt('新话题标题');
-    const trimmedTitle = title?.trim();
-
-    if (!trimmedTitle) {
+    if ((mode === 'rename' || mode === 'delete') && !topicId) {
       return;
     }
 
-    setTopicsLoading(true);
     setTopicActionError('');
-
-    try {
-      const response = await fetch('/api/topics', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ title: trimmedTitle }),
-      });
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Create topic request failed');
-      }
-
-      await refreshTopics(data.topic?.id || '');
-    } catch (requestError) {
-      setTopicActionError(requestError.message);
-    } finally {
-      setTopicsLoading(false);
-    }
+    setTopicDialogMode(mode);
+    setTopicTitleDraft(mode === 'create' ? '' : currentTopic?.title || '');
   }
 
-  async function handleDeleteTopic() {
-    if (topicControlsDisabled || !topicId) {
+  function closeTopicDialog() {
+    if (topicsLoading) {
       return;
     }
 
-    const topicTitle = currentTopic?.title || topicId;
-    const confirmed = window.confirm(`确认删除话题「${topicTitle}」？该话题下的记忆、对话和纪要都会删除。`);
+    setTopicDialogMode('');
+    setTopicTitleDraft('');
+    setTopicActionError('');
+  }
 
-    if (!confirmed) {
+  async function handleTopicDialogSubmit(event) {
+    event.preventDefault();
+
+    if (topicControlsDisabled || !topicDialogMode) {
+      return;
+    }
+
+    const trimmedTitle = topicTitleDraft.trim();
+
+    if ((topicDialogMode === 'create' || topicDialogMode === 'rename') && !trimmedTitle) {
+      setTopicActionError('请输入话题标题。');
+      return;
+    }
+
+    if ((topicDialogMode === 'rename' || topicDialogMode === 'delete') && !topicId) {
       return;
     }
 
@@ -695,16 +702,51 @@ export default function Workbench({ user }) {
     setTopicActionError('');
 
     try {
-      const response = await fetch(`/api/topics/${encodeURIComponent(topicId)}`, {
-        method: 'DELETE',
-      });
-      const data = await response.json();
+      if (topicDialogMode === 'create') {
+        const response = await fetch('/api/topics', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ title: trimmedTitle }),
+        });
+        const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.error || 'Delete topic request failed');
+        if (!response.ok) {
+          throw new Error(data.error || 'Create topic request failed');
+        }
+
+        await refreshTopics(data.topic?.id || '');
+      } else if (topicDialogMode === 'rename') {
+        const response = await fetch(`/api/topics/${encodeURIComponent(topicId)}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ title: trimmedTitle }),
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Rename topic request failed');
+        }
+
+        await refreshTopics(data.topic?.id || topicId);
+      } else if (topicDialogMode === 'delete') {
+        const response = await fetch(`/api/topics/${encodeURIComponent(topicId)}`, {
+          method: 'DELETE',
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Delete topic request failed');
+        }
+
+        await refreshTopics();
       }
 
-      await refreshTopics();
+      setTopicDialogMode('');
+      setTopicTitleDraft('');
     } catch (requestError) {
       setTopicActionError(requestError.message);
     } finally {
@@ -820,9 +862,11 @@ export default function Workbench({ user }) {
   async function sendMessageToRole(targetRole, trimmedMessage, targetTopicId) {
     const timestamp = new Date().toISOString();
     const agentTimestamp = new Date().toISOString();
+    const controller = new AbortController();
 
     setRoleError(targetRole, '');
     setRoleSubmitting(targetRole, true);
+    abortControllersRef.current.set(targetRole, controller);
     appendMessage(targetRole, {
       speaker: 'user',
       role: 'user',
@@ -842,6 +886,7 @@ export default function Workbench({ user }) {
         headers: {
           'Content-Type': 'application/json',
         },
+        signal: controller.signal,
         body: JSON.stringify({
           role: targetRole,
           message: trimmedMessage,
@@ -905,15 +950,22 @@ export default function Workbench({ user }) {
         }
       }
     } catch (requestError) {
+      const errorMessage = requestError?.name === 'AbortError'
+        ? '已停止生成。'
+        : requestError.message;
+
       removeEmptyAgentMessage(targetRole, agentTimestamp);
-      setRoleError(targetRole, requestError.message);
+      setRoleError(targetRole, errorMessage);
 
       if (targetRole === role) {
-        setError(requestError.message);
+        setError(errorMessage);
       }
 
-      throw requestError;
+      throw new Error(errorMessage);
     } finally {
+      if (abortControllersRef.current.get(targetRole) === controller) {
+        abortControllersRef.current.delete(targetRole);
+      }
       setRoleSubmitting(targetRole, false);
     }
   }
@@ -994,6 +1046,11 @@ export default function Workbench({ user }) {
       return;
     }
 
+    if (backgroundTooLong) {
+      setBackgroundError(`共享背景过长，请控制在 ${formatTokenCount(SHARED_MEMORY_TOKEN_LIMIT)} 个估算 token 内。`);
+      return;
+    }
+
     setBackgroundSaving(true);
     setBackgroundError('');
 
@@ -1039,6 +1096,31 @@ export default function Workbench({ user }) {
     setDispatchRoles((current) => nextRoleSelection(current, targetRole));
   }
 
+  function stopRole(targetRole) {
+    abortControllersRef.current.get(targetRole)?.abort();
+  }
+
+  function stopAllRoles() {
+    submittingRoles.forEach((targetRole) => stopRole(targetRole));
+  }
+
+  async function retryRole(targetRole) {
+    const retryMessage = latestUserMessageContent(histories[targetRole]);
+
+    if (!retryMessage || !topicId || submittingRoles.includes(targetRole)) {
+      return;
+    }
+
+    setError('');
+
+    try {
+      await sendMessageToRole(targetRole, retryMessage, topicId);
+      await refreshUsage();
+    } catch {
+      // sendMessageToRole already places the error on the matching role column.
+    }
+  }
+
   function followUpRole(targetRole) {
     selectRole(targetRole);
     setViewMode('single');
@@ -1052,6 +1134,7 @@ export default function Workbench({ user }) {
     const roleMessages = histories[targetRole] || [];
     const roleSubmitting = submittingRoles.includes(targetRole);
     const roleError = roleErrors[targetRole];
+    const retryMessage = latestUserMessageContent(roleMessages);
 
     return (
       <>
@@ -1100,7 +1183,21 @@ export default function Workbench({ user }) {
           );
         })}
 
-        {roleError ? <div className="errorState">{roleError}</div> : null}
+        {roleError ? (
+          <div className="errorState roleErrorPanel">
+            <span>{roleError}</span>
+            {retryMessage ? (
+              <button
+                type="button"
+                className="secondaryButton compact"
+                disabled={roleSubmitting}
+                onClick={() => retryRole(targetRole)}
+              >
+                重试
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         {includeAnchor ? <div ref={messagesEndRef} /> : null}
       </>
     );
@@ -1134,7 +1231,7 @@ export default function Workbench({ user }) {
             type="button"
             className="iconButton"
             disabled={topicControlsDisabled}
-            onClick={handleCreateTopic}
+            onClick={() => openTopicDialog('create')}
             title="新建话题"
             aria-label="新建话题"
           >
@@ -1143,9 +1240,20 @@ export default function Workbench({ user }) {
 
           <button
             type="button"
+            className="iconButton"
+            disabled={topicControlsDisabled || !topicId}
+            onClick={() => openTopicDialog('rename')}
+            title="重命名当前话题"
+            aria-label="重命名当前话题"
+          >
+            改
+          </button>
+
+          <button
+            type="button"
             className="iconButton danger"
             disabled={topicControlsDisabled || !topicId}
-            onClick={handleDeleteTopic}
+            onClick={() => openTopicDialog('delete')}
             title="删除当前话题"
             aria-label="删除当前话题"
           >
@@ -1230,8 +1338,17 @@ export default function Workbench({ user }) {
           </div>
 
           {!isSecretary ? (
-            <div className="roleHeaderActions">
-              <div className="viewSwitch" role="tablist" aria-label="视图切换">
+              <div className="roleHeaderActions">
+                {isSubmitting ? (
+                  <button
+                    type="button"
+                    className="secondaryButton compact danger"
+                    onClick={() => stopRole(role)}
+                  >
+                    停止
+                  </button>
+                ) : null}
+                <div className="viewSwitch" role="tablist" aria-label="视图切换">
                 <button
                   type="button"
                   className={viewMode === 'single' ? 'active' : ''}
@@ -1343,6 +1460,15 @@ export default function Workbench({ user }) {
                   </label>
                 ))}
               </div>
+              {anyRoleSubmitting ? (
+                <button
+                  type="button"
+                  className="secondaryButton compact danger"
+                  onClick={stopAllRoles}
+                >
+                  停止全部
+                </button>
+              ) : null}
             </div>
 
             <div className="councilGrid" aria-live="polite">
@@ -1364,13 +1490,25 @@ export default function Workbench({ user }) {
                         <h2>{option.label}</h2>
                         <p>{option.position}</p>
                       </div>
-                      <button
-                        type="button"
-                        className="secondaryButton compact"
-                        onClick={() => followUpRole(option.value)}
-                      >
-                        追问
-                      </button>
+                      <div className="councilColumnActions">
+                        {roleSubmitting ? (
+                          <button
+                            type="button"
+                            className="secondaryButton compact danger"
+                            onClick={() => stopRole(option.value)}
+                          >
+                            停止
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="secondaryButton compact"
+                          disabled={roleSubmitting}
+                          onClick={() => followUpRole(option.value)}
+                        >
+                          追问
+                        </button>
+                      </div>
                     </header>
 
                     <div className="councilColumnScroll">
@@ -1462,6 +1600,9 @@ export default function Workbench({ user }) {
               <p>
                 背景只在当前话题内共享，角色会读取它（局外人除外）。请只保存事实型背景，避免污染角色视角。
               </p>
+              <p className={`limitState${backgroundTooLong ? ' danger' : ''}`}>
+                估算 {formatTokenCount(backgroundTokenEstimate)} / {formatTokenCount(SHARED_MEMORY_TOKEN_LIMIT)} token
+              </p>
 
               {backgroundError ? <div className="errorState">{backgroundError}</div> : null}
               {backgroundSavedAt ? (
@@ -1479,7 +1620,7 @@ export default function Workbench({ user }) {
                 <button
                   className="primaryButton"
                   type="submit"
-                  disabled={!topicId || backgroundLoading || backgroundSaving || !backgroundDirty}
+                  disabled={!topicId || backgroundLoading || backgroundSaving || !backgroundDirty || backgroundTooLong}
                 >
                   {backgroundSaving ? '保存中...' : '保存背景'}
                 </button>
@@ -1488,6 +1629,17 @@ export default function Workbench({ user }) {
           </aside>
         </div>
       ) : null}
+
+      <TopicDialog
+        mode={topicDialogMode}
+        titleDraft={topicTitleDraft}
+        currentTopicTitle={currentTopic?.title || ''}
+        busy={topicsLoading}
+        error={topicActionError}
+        onTitleChange={setTopicTitleDraft}
+        onClose={closeTopicDialog}
+        onSubmit={handleTopicDialogSubmit}
+      />
     </main>
   );
 }

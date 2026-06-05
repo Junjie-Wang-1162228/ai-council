@@ -3,12 +3,14 @@ import test from 'node:test';
 
 import {
   assertInputWithinLimit,
+  assertSharedMemoryWithinLimit,
   checkAndReserve,
   checkUserRequestCooldown,
   commitUsage,
   createRequestCooldown,
   createTokenBudgetReservations,
   estimateInputTokens,
+  SHARED_MEMORY_TOKEN_LIMIT,
 } from '../lib/quota.mjs';
 
 function createQuotaDb(user) {
@@ -75,6 +77,18 @@ test('estimateInputTokens treats CJK text conservatively and assertInputWithinLi
     (error) => {
       assert.equal(error.status, 413);
       assert.equal(error.message, '单条消息过长');
+      return true;
+    },
+  );
+});
+
+test('assertSharedMemoryWithinLimit rejects oversized shared background', () => {
+  assert.doesNotThrow(() => assertSharedMemoryWithinLimit('字'.repeat(SHARED_MEMORY_TOKEN_LIMIT)));
+  assert.throws(
+    () => assertSharedMemoryWithinLimit('字'.repeat(SHARED_MEMORY_TOKEN_LIMIT + 1)),
+    (error) => {
+      assert.equal(error.status, 413);
+      assert.equal(error.message, `共享背景过长，请控制在 ${SHARED_MEMORY_TOKEN_LIMIT} 个估算 token 内。`);
       return true;
     },
   );

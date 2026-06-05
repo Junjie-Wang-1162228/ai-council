@@ -94,3 +94,20 @@ model UsageLog {
   @@index([userId, createdAt])
   @@index([topicId])
 }
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  targetUserId String?
+  topicId     String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    String   @default("{}")
+  createdAt   DateTime @default(now())
+
+  @@index([actorUserId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([topicId, createdAt])
+  @@index([action, createdAt])
+}

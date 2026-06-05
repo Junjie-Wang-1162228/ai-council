@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  latestUserMessageContent,
   normalizeDispatchRoles,
   nextRoleSelection,
   roleReadsSharedFacts,
@@ -36,4 +37,16 @@ test('sanitizeMarkdownHref only allows explicit safe link protocols', () => {
   assert.equal(sanitizeMarkdownHref('data:text/html,<script>alert(1)</script>'), null);
   assert.equal(sanitizeMarkdownHref('/local/path'), null);
   assert.equal(sanitizeMarkdownHref('example.com'), null);
+});
+
+test('latestUserMessageContent returns the most recent non-empty user message', () => {
+  assert.equal(latestUserMessageContent([
+    { speaker: 'user', content: 'first question' },
+    { speaker: 'agent', content: 'answer' },
+    { speaker: 'user', content: '  ' },
+    { speaker: 'user', content: 'follow up' },
+  ]), 'follow up');
+
+  assert.equal(latestUserMessageContent([{ speaker: 'agent', content: 'answer' }]), '');
+  assert.equal(latestUserMessageContent(null), '');
 });

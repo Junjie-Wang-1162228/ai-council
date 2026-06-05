@@ -4,6 +4,7 @@ import {
   ensureDefaultTopic,
 } from '../../../lib/council-engine.mjs';
 import { requireApiSession } from '../../../lib/api-auth.mjs';
+import { recordAuditLog } from '../../../lib/audit-log.mjs';
 import {
   assertInputWithinLimit,
   checkAndReserve,
@@ -54,6 +55,19 @@ function createSseStream({
             onDelta: (text) => send({ type: 'delta', text }),
           },
         );
+        await recordAuditLog({
+          actorUserId: userId,
+          topicId: result.topicId || topicId,
+          action: 'role.ask.stream',
+          entityType: 'role',
+          entityId: role,
+          metadata: {
+            withShared,
+            model: result.model,
+            tokensIn: result.tokensIn,
+            tokensOut: result.tokensOut,
+          },
+        });
 
         send({
           type: 'done',

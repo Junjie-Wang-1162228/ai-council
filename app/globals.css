@@ -134,6 +134,17 @@ a:focus-visible {
   color: var(--primary-fg);
 }
 
+.primaryButton.dangerAction {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--primary-fg);
+}
+
+.primaryButton.dangerAction:not(:disabled):hover {
+  border-color: #8F1D17;
+  background: #8F1D17;
+}
+
 .secondaryButton {
   min-height: 40px;
   border: 1px solid var(--border);
@@ -145,6 +156,16 @@ a:focus-visible {
 .secondaryButton:not(:disabled):hover {
   border-color: var(--accent);
   color: var(--primary);
+}
+
+.secondaryButton.danger {
+  color: var(--danger);
+}
+
+.secondaryButton.danger:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--danger) 34%, var(--border));
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+  color: var(--danger);
 }
 
 .secondaryButton.compact {
@@ -839,6 +860,14 @@ a:focus-visible {
   padding: calc(var(--space) * 1.25);
 }
 
+.councilColumnActions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space);
+}
+
 .councilColumnHeader span {
   color: var(--text-soft);
   font-size: 11px;
@@ -884,6 +913,17 @@ a:focus-visible {
   border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--border));
   background: color-mix(in srgb, var(--danger) 7%, var(--surface));
   color: var(--danger);
+}
+
+.roleErrorPanel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+}
+
+.roleErrorPanel span {
+  min-width: 0;
 }
 
 .messageBubble {
@@ -1071,6 +1111,20 @@ a:focus-visible {
   line-height: 1.55;
 }
 
+.backgroundForm .limitState {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: calc(var(--space) * 0.85) var(--space);
+  font-weight: 700;
+}
+
+.backgroundForm .limitState.danger {
+  border-color: color-mix(in srgb, var(--danger) 28%, var(--border));
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+  color: var(--danger);
+}
+
 .secretaryComposer label,
 .backgroundForm label {
   font-size: 13px;
@@ -1231,6 +1285,91 @@ a:focus-visible {
   z-index: 50;
 }
 
+.topicDialogBackdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(28, 28, 26, 0.2);
+  padding: calc(var(--space) * 2);
+  z-index: 60;
+}
+
+.topicDialogPanel {
+  display: grid;
+  width: min(100%, 460px);
+  max-height: min(680px, calc(100dvh - 32px));
+  gap: calc(var(--space) * 2);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: calc(var(--space) * 2.5);
+  box-shadow: 0 16px 48px rgba(28, 28, 26, 0.18);
+}
+
+.topicDialogPanel h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.topicDialogForm {
+  display: grid;
+  gap: calc(var(--space) * 1.5);
+}
+
+.topicDialogForm p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.topicTitleField {
+  display: grid;
+  gap: 7px;
+}
+
+.topicTitleField span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.topicTitleField input {
+  width: 100%;
+  height: 42px;
+  padding: 0 calc(var(--space) * 1.5);
+}
+
+.deleteWarning {
+  display: grid;
+  gap: 4px;
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+  padding: calc(var(--space) * 1.5);
+}
+
+.deleteWarning span {
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.deleteWarning strong {
+  color: var(--text);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.topicDialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space);
+}
+
 .backgroundPanel {
   display: flex;
   width: min(100%, 460px);
@@ -1329,6 +1468,140 @@ a:focus-visible {
   padding: calc(var(--space) * 3);
 }
 
+.adminStatsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(var(--space) * 1.5);
+}
+
+.adminStatCard {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: calc(var(--space) * 1.75);
+  box-shadow: var(--shadow);
+}
+
+.adminStatCard span {
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.adminStatCard strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 24px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adminStatCard small {
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.adminMetricsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--space) * 1.5);
+}
+
+.adminMetricPanel {
+  display: grid;
+  min-width: 0;
+  gap: var(--space);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: calc(var(--space) * 1.5);
+  box-shadow: var(--shadow);
+}
+
+.adminMetricTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.adminMetricTable th,
+.adminMetricTable td {
+  border-bottom: 1px solid var(--border);
+  padding: calc(var(--space) * 0.85) var(--space);
+  text-align: right;
+  vertical-align: middle;
+}
+
+.adminMetricTable th:first-child,
+.adminMetricTable td:first-child {
+  text-align: left;
+}
+
+.adminMetricTable th {
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.adminMetricTable td {
+  font-size: 13px;
+}
+
+.adminMetricTable tr:last-child td {
+  border-bottom: 0;
+}
+
+.adminSectionHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(var(--space) * 2);
+  margin-top: calc(var(--space) * 2);
+}
+
+.adminSectionHeader.compact {
+  margin-top: 0;
+}
+
+.adminSectionHeader span {
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.adminSectionHeader h2 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.adminSectionHeader button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0 calc(var(--space) * 1.25);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.adminSectionHeader button:not(:disabled):hover {
+  border-color: var(--accent);
+  color: var(--primary);
+}
+
 .adminError,
 .adminForbidden {
   border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--border));
@@ -1370,6 +1643,10 @@ a:focus-visible {
   border-collapse: collapse;
 }
 
+.auditTable {
+  min-width: 1120px;
+}
+
 .adminTable th,
 .adminTable td {
   border-bottom: 1px solid var(--border);
@@ -1391,6 +1668,15 @@ a:focus-visible {
 
 .adminTable tr:last-child td {
   border-bottom: 0;
+}
+
+.auditMeta {
+  max-width: 280px;
+  overflow-wrap: anywhere;
+  color: var(--text-soft);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .quotaEditor,
@@ -1492,6 +1778,14 @@ a:focus-visible {
   .chatPanel {
     padding: calc(var(--space) * 1.5);
   }
+
+  .adminStatsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adminMetricsGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 760px) {
@@ -1569,6 +1863,10 @@ a:focus-visible {
 
   .adminAccount {
     flex-wrap: wrap;
+  }
+
+  .adminStatsGrid {
+    grid-template-columns: 1fr;
   }
 }
 
