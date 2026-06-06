@@ -5,7 +5,7 @@
   "scripts": {
     "build": "next build",
     "dev": "next dev",
-    "start": "next start",
+    "start": "next start -p ${PORT:-444}",
     "test": "node --test tests/*.test.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
